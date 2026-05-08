@@ -14,7 +14,8 @@ This document describes the **validated and reproducible process** used to expor
 * Provider: Hostinger VPS
 * n8n: Self-Hosted
 * Runtime: Docker
-* Access: SSH (PowerShell on Windows)
+* Access: SSH
+* Local machine: macOS / Windows (PowerShell)
 
 ---
 
@@ -147,7 +148,21 @@ exit
 
 ## Step 9: Download the backup to the local machine
 
-> Run **from local PowerShell**, not inside SSH.
+> Run **from your local terminal**, not inside SSH.
+
+### Option A — macOS (Terminal / iTerm2)
+
+```bash
+scp root@<VPS_IP>:/root/workflows.json ~/Backups/n8n/workflows_$(date +%Y-%m-%d).json
+```
+
+If the folder does not exist yet, create it once:
+
+```bash
+mkdir -p ~/Backups/n8n
+```
+
+### Option B — Windows (PowerShell)
 
 ```powershell
 scp root@<VPS_IP>:/root/workflows.json .
@@ -166,11 +181,30 @@ workflows.json 100%
 
 ### Result
 
-* File downloaded to:
+* macOS: `~/Backups/n8n/workflows_YYYY-MM-DD.json`
+* Windows: `C:\Users\<USERNAME>\workflows.json`
 
-  ```
-  C:\Users\<USERNAME>\workflows.json
-  ```
+---
+
+## Step 10: Verify the file locally
+
+### macOS
+
+```bash
+ls -lh ~/Backups/n8n/
+```
+
+To open the folder in Finder:
+
+```bash
+open ~/Backups/n8n/
+```
+
+### Windows
+
+```powershell
+ls workflows.json
+```
 
 ---
 
@@ -208,7 +242,8 @@ workflows.json 100%
 | ------------------ | -------------------- |
 | `root@server:~#`   | Inside VPS           |
 | `~ $`              | Inside n8n container |
-| `PS C:\Users\...>` | Local machine        |
+| `user@Mac ~ %`     | Local macOS terminal |
+| `PS C:\Users\...>` | Local Windows shell  |
 
 ### Rule
 
@@ -217,6 +252,20 @@ workflows.json 100%
 ---
 
 ## Known Issues & Resolutions
+
+### `Permission denied` when running `/root/workflows.json` directly
+
+**Cause**
+
+* The file was executed instead of copied.
+* `.json` files are not executables.
+
+**Resolution**
+
+* Do not run the file path as a command.
+* Use `scp` from the local machine to download it.
+
+---
 
 ### `Connection timed out` during `scp`
 
@@ -227,11 +276,27 @@ workflows.json 100%
 
 **Resolution**
 
-* Close PowerShell completely
-* Open a new PowerShell window
+* Close the terminal completely
+* Open a new terminal window
 * Re-run the same `scp` command
 
 No command changes required.
+
+---
+
+### macOS: `Host key verification failed`
+
+**Cause**
+
+* The VPS was reinstalled or its SSH host key changed.
+
+**Resolution**
+
+```bash
+ssh-keygen -R <VPS_IP>
+```
+
+Then re-run the `scp` command and accept the new fingerprint.
 
 ---
 
@@ -264,8 +329,22 @@ n8n export:workflow --all --output=/home/node/workflows.json
 Use a different filename per run:
 
 ```bash
-n8n export:workflow --all --output=/home/node/workflows_YYYY-MM-DD.json
+n8n export:workflow --all --output=/home/node/workflows_$(date +%Y-%m-%d).json
 ```
+
+---
+
+## Optional: One-Liner Backup from macOS
+
+Runs the export inside the container, copies it to the VPS, then downloads to the Mac — all in one command (run locally on the Mac):
+
+```bash
+ssh root@<VPS_IP> "docker exec n8n n8n export:workflow --all --output=/home/node/workflows.json && docker cp n8n:/home/node/workflows.json /root/workflows.json" \
+&& mkdir -p ~/Backups/n8n \
+&& scp root@<VPS_IP>:/root/workflows.json ~/Backups/n8n/workflows_$(date +%Y-%m-%d).json
+```
+
+> Replace `<VPS_IP>` with your actual VPS IP.
 
 ---
 
